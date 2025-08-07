@@ -1,0 +1,89 @@
+    case Op_Sel is
+        when "000" => -- Addition
+            temp_sum := resize(temp_A, DATA_WIDTH + 1) + resize(temp_B, DATA_WIDTH + 1);
+            Result <= std_logic_vector(temp_sum(DATA_WIDTH-1 downto 0));
+            Carry_Out <= temp_sum(DATA_WIDTH);
+            -- Overflow detection for signed numbers
+            if (temp_A(DATA_WIDTH-1) = temp_B(DATA_WIDTH-1)) and (temp_A(DATA_WIDTH-1) /= temp_sum(DATA_WIDTH-1)) then
+                Overflow <= '1';
+            else
+                Overflow <= '0';
+            end if;
+
+        when "001" => -- Subtraction (A - B = A + (-B))
+            temp_sum := resize(temp_A, DATA_WIDTH + 1) - resize(temp_B, DATA_WIDTH + 1);
+            Result <= std_logic_vector(temp_sum(DATA_WIDTH-1 downto 0));
+            Carry_Out <= not temp_sum(DATA_WIDTH); -- Carry_Out for subtraction is borrow_out (inverted carry)
+            -- Overflow detection for signed numbers
+            if (temp_A(DATA_WIDTH-1) /= temp_B(DATA_WIDTH-1)) and (temp_A(DATA_WIDTH-1) /= temp_sum(DATA_WIDTH-1)) then
+                Overflow <= '1';
+            else
+                Overflow <= '0';
+            end if;
+
+        when "010" => -- AND
+            Result <= A and B;
+        when "011" => -- OR
+            Result <= A or B;
+        when "100" => -- NOT
+            Result <= not A;
+        when others => -- Default or unsupported operation
+            Result <= (others => 'X');
+    end case;
+end process;
+
+
+library ieee;
+
+signal A_tb, B_tb      : std_logic_vector(7 downto 0);
+signal Op_Sel_tb       : std_logic_vector(2 downto 0);
+signal Result_tb       : std_logic_vector(7 downto 0);
+signal Carry_Out_tb    : std_logic;
+signal Overflow_tb     : std_logic;
+
+-- Stimulus generation process
+stim_proc : process
+begin
+    -- Test Addition
+    A_tb <= "00000101"; -- 5
+    B_tb <= "00000011"; -- 3
+    Op_Sel_tb <= "000"; -- ADD
+    wait for 10 ns;
+    -- Expected Result: 8, Carry_Out: 0, Overflow: 0
+
+    -- Test Subtraction
+    A_tb <= "00001000"; -- 8
+    B_tb <= "00000010"; -- 2
+    Op_Sel_tb <= "001"; -- SUB
+    wait for 10 ns;
+    -- Expected Result: 6, Carry_Out: 1 (no borrow), Overflow: 0
+
+    -- Test AND
+    A_tb <= "11001100";
+    B_tb <= "10101010";
+    Op_Sel_tb <= "010"; -- AND
+    wait for 10 ns;
+    -- Expected Result: 10001000
+
+    -- Test OR
+    A_tb <= "11001100";
+    B_tb <= "10101010";
+    Op_Sel_tb <= "011"; -- OR
+    wait for 10 ns;
+    -- Expected Result: 11101110
+
+    -- Test NOT
+    A_tb <= "01010101";
+    Op_Sel_tb <= "100"; -- NOT
+    wait for 10 ns;
+    -- Expected Result: 10101010
+
+    -- Test Addition with Overflow (example for signed 8-bit)
+    A_tb <= "01111111"; -- 127
+    B_tb <= "00000001"; -- 1
+    Op_Sel_tb <= "000"; -- ADD
+    wait for 10 ns;
+    -- Expected Result: -128 (as signed), Overflow: 1
+
+    wait; -- End of simulation
+end process;
